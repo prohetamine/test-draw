@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Draw</title>
+  <script src="./lib/easeljs-NEXT.js"></script>
+  <script src="./lib/ImageModel.js"></script>
+  <script src="./lib/DataLoader.js"></script>
+  <script src="./lib/ImageReproductor.js"></script>
+  <script src='./lib/scripts.js'></script>
+  <style>
+    body {
+      background-color: #000;
+      margin: 0px;
+      top: 0px;
+    }
+
+    #toolbar{
+      position:fixed;
+      top:0;
+      left:0;
+      right:0;
+      height:50px;
+      background:#111;
+      display:flex;
+      align-items:center;
+      gap:10px;
+      padding:5px;
+      z-index:10;
+    }
+
+    canvas{
+      position:absolute;
+      top:50px;
+      left:0;
+    }
+  </style>
+</head>
+<body>
+  <div id="toolbar">
+    <label>Color</label>
+    <input type="color" id="color" value="#000000">
+    
+    <label for="background-color">Background Color:</label>
+    <input type="color" id="background-color" value="#ffffff">
+
+    <label>Size</label>
+    <input type="range" id="size" min="1" max="50" value="3">
+
+    <button id="undo">↩ Undo</button>
+    <button id="redo">↪ Redo</button>
+    <button id="clear">🗑 Clear</button>
+
+    <button id="save">💾 Save</button>
+    <button id="play">▶ Replay</button>
+
+    <label>
+      <input type="checkbox" id="grid"> Grid
+    </label>
+  </div>
+  <script>
+    ;(async () => {
+      await new Promise(res => {
+          document.addEventListener('readystatechange', async () => {
+              if (document.readyState !== 'complete') {
+                  return
+              }
+              res()
+          })
+      })
+
+      const width = 1368
+          , height = 820
+
+      const drawCanvas = document.querySelector('#draw')
+
+      const stage = new createjs.Stage("draw")
+      stage.enableMouseOver()
+
+      stage.scaleX = width / 684
+      stage.scaleY = height / 410
+
+      drawCanvas.width = width;
+      drawCanvas.height = height;
+
+      const model = new ImageModel()
+
+      const drawShape = new createjs.Shape()
+      stage.addChild(drawShape)
+
+      const drawTool = new DrawTool(stage, drawShape, model)
+      
+      const imgRepr = stage.addChild(new ImageReproductor(stage))
+
+      const colorPicker = document.getElementById("color")
+          , sizeSlider = document.getElementById("size")
+
+      colorPicker.oninput = () => {
+        drawTool.color = colorPicker.value
+      }
+
+      sizeSlider.oninput = () => {
+        drawTool.size = sizeSlider.value
+      }
+
+      document.getElementById("undo").onclick = () => {
+        drawTool.undo()
+      }
+
+      document.getElementById("redo").onclick = () => {
+        drawTool.redo()
+      }
+
+      document.getElementById("clear").onclick = () => {
+        drawTool.clear()
+      }
+
+      document.getElementById("save").onclick = () => {
+        const data = JSON.stringify(drawTool.instructions)
+        const blob = new Blob([data])
+        const a = document.createElement("a")
+        a.href = URL.createObjectURL(blob)
+        a.download = "drawing.json"
+        a.click()
+      }
+
+      document.getElementById("play").onclick = () => {
+        const im = new ImageModel();
+        im.instructionsList = drawTool.instructions;
+        imgRepr.im = im;
+        imgRepr.handleFrame(() => {})
+        imgRepr.startReproduce(im);
+      };
+
+      function drawGrid() {  
+        const g = new createjs.Shape()
+
+        for(let x = 0; x < 1368; x += 50) {
+          g.graphics.beginStroke("#222")
+            .moveTo(x, 0)
+            .lineTo(x, 820)
+        }
+
+        for(let y=0; y < 820; y += 50) {
+          g.graphics.beginStroke("#222")
+            .moveTo(0, y)
+            .lineTo(1368, y)
+        }
+
+        stage.addChild(g)
+      }
+
+      createjs.Ticker.framerate = 60;
+      createjs.Ticker.on("tick", () => stage.update(event))
+    })()
+  </script>
+  <canvas id="draw" width="684" height="410"></canvas>
+</body>
+</html>
